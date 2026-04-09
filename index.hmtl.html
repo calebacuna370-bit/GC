@@ -1,0 +1,2188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Triple Five GC</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Varela+Round&family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+
+/* ================================================================
+   RESET + CUSTOM PROPERTIES
+================================================================ */
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+:root{
+  --sky-deep:#0450a8;
+  --sky-mid:#1482cc;
+  --sky-light:#48b8e8;
+  --sky-haze:#90d8f4;
+  --sky-pale:#cceefa;
+  --grass-bright:#d8f878;
+  --grass-mid:#6acc28;
+  --grass-deep:#28a00c;
+  --glass:rgba(255,255,255,.22);
+  --glass-hi:rgba(255,255,255,.34);
+  --border:rgba(255,255,255,.58);
+  --border-top:rgba(255,255,255,.92);
+  --shine:rgba(255,255,255,.88);
+  --t:white;
+  --t-d:rgba(255,255,255,.72);
+  --t-dd:rgba(255,255,255,.45);
+  --t-ddd:rgba(255,255,255,.25);
+  --blue:#00d8ff;
+  --teal:#00ffcc;
+  --green:#44ff99;
+  --shadow:rgba(0,55,170,.22);
+  --shadow-lg:rgba(0,40,160,.3);
+  --r:20px;
+  --r-lg:26px;
+  --r-sm:13px;
+}
+
+html,body{
+  width:100%;min-height:100vh;
+  overflow-x:hidden;
+  font-family:'Nunito',sans-serif;
+  color:var(--t);
+}
+
+/* ================================================================
+   SCENE — SKY / GRASS
+================================================================ */
+.scene{
+  position:fixed;inset:0;z-index:0;
+  background:linear-gradient(180deg,
+    #0450a8 0%,
+    #0872c4 10%,
+    #1498e0 22%,
+    #30b4ec 36%,
+    #70d0f4 50%,
+    #b8eafc 60%,
+    #d4f490 68%,
+    #94da30 80%,
+    #40ae10 92%,
+    #2a9208 100%
+  );
+  animation:scenehue 22s ease-in-out infinite alternate;
+}
+@keyframes scenehue{
+  0%  {filter:saturate(1)   brightness(1);}
+  50% {filter:saturate(1.1) brightness(1.04);}
+  100%{filter:saturate(1.05)brightness(.97);}
+}
+
+/* Light God-rays from sun */
+.rays-wrap{
+  position:fixed;top:0;right:8%;z-index:1;
+  width:500px;height:70vh;
+  pointer-events:none;
+  overflow:hidden;
+}
+.ray{
+  position:absolute;top:0;
+  width:2px;
+  background:linear-gradient(180deg,
+    rgba(255,245,180,.32) 0%,
+    rgba(255,230,120,.12) 50%,
+    transparent 100%
+  );
+  border-radius:2px;
+  transform-origin:top center;
+  animation:raywave ease-in-out infinite alternate;
+}
+@keyframes raywave{
+  0%  {opacity:.4;}
+  100%{opacity:.12;}
+}
+
+/* Sun */
+.sun-wrap{
+  position:fixed;top:4%;right:9%;z-index:2;
+  pointer-events:none;
+}
+.sun-core{
+  width:100px;height:100px;border-radius:50%;
+  background:radial-gradient(circle,
+    #fffef5 0%,
+    #fff8c8 28%,
+    rgba(255,228,80,.88) 52%,
+    transparent 72%
+  );
+  box-shadow:
+    0 0 0 5px rgba(255,235,100,.18),
+    0 0 35px 18px rgba(255,225,70,.42),
+    0 0 90px 50px rgba(255,200,40,.22),
+    0 0 180px 100px rgba(255,175,20,.1);
+  animation:sunbeat 8s ease-in-out infinite;
+}
+@keyframes sunbeat{
+  0%,100%{transform:scale(1);   filter:brightness(1);}
+  50%    {transform:scale(1.06);filter:brightness(1.07);}
+}
+.sun-halo{
+  position:absolute;inset:-24px;border-radius:50%;
+  background:radial-gradient(circle,
+    transparent 40%,
+    rgba(255,220,80,.1) 60%,
+    transparent 72%
+  );
+  animation:halospn 18s linear infinite;
+}
+@keyframes halospn{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+
+/* Clouds */
+.cloud-layer{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden;}
+.cld{
+  position:absolute;
+  animation:cldrift linear infinite;
+}
+.cld-body{
+  position:relative;
+  background:rgba(255,255,255,.90);
+  border-radius:60px;
+  filter:blur(7px);
+}
+.cld-puff{
+  position:absolute;
+  background:rgba(255,255,255,.85);
+  border-radius:50%;
+  filter:blur(6px);
+}
+@keyframes cldrift{
+  from{transform:translateX(-600px);}
+  to{transform:translateX(calc(100vw + 600px));}
+}
+
+/* Glass bubbles */
+.bubble-layer{position:fixed;inset:0;z-index:2;pointer-events:none;}
+.bbl{
+  position:absolute;border-radius:50%;
+  animation:bblft ease-in-out infinite;
+}
+.bbl-shell{
+  width:100%;height:100%;border-radius:50%;
+  background:radial-gradient(circle at 30% 22%,
+    rgba(255,255,255,.92) 0%,
+    rgba(225,245,255,.38) 20%,
+    rgba(180,228,255,.07) 52%,
+    rgba(210,240,255,.22) 100%
+  );
+  border:1.5px solid rgba(255,255,255,.65);
+  box-shadow:
+    inset 5px 6px 16px rgba(255,255,255,.58),
+    inset -3px -3px 10px rgba(140,205,255,.2),
+    0 8px 30px rgba(80,160,255,.13),
+    0 2px 8px rgba(255,255,255,.1);
+}
+.bbl-sh1{
+  position:absolute;border-radius:50%;
+  background:rgba(255,255,255,.72);
+  filter:blur(3px);
+}
+.bbl-sh2{
+  position:absolute;border-radius:50%;
+  background:rgba(255,255,255,.38);
+  filter:blur(2px);
+}
+@keyframes bblft{
+  0%  {transform:translateY(0)    rotate(0deg)   scale(1);}
+  25% {transform:translateY(-14px)rotate(.9deg)  scale(1.01);}
+  50% {transform:translateY(-22px)rotate(0deg)   scale(1.025);}
+  75% {transform:translateY(-10px)rotate(-.9deg) scale(1.01);}
+  100%{transform:translateY(0)    rotate(0deg)   scale(1);}
+}
+
+/* CSS butterflies */
+.bfly{
+  position:fixed;pointer-events:none;z-index:3;
+  width:26px;height:17px;
+  animation:bfpath linear infinite;
+}
+.bfwing{
+  position:absolute;
+  border-radius:50% 50% 38% 38%;
+  box-shadow:0 0 9px rgba(0,185,255,.48),inset 0 1.5px 4px rgba(255,255,255,.52);
+  animation:bfflap .28s ease-in-out infinite alternate;
+}
+.bfwing.L{
+  width:12px;height:15px;left:0;
+  background:linear-gradient(130deg,#00bbff 0%,#48e4ff 40%,rgba(0,195,255,.4) 100%);
+  border:1px solid rgba(255,255,255,.55);
+  transform-origin:right center;
+}
+.bfwing.R{
+  width:12px;height:15px;right:0;
+  background:linear-gradient(230deg,#00bbff 0%,#48e4ff 40%,rgba(0,195,255,.4) 100%);
+  border:1px solid rgba(255,255,255,.55);
+  transform-origin:left center;
+  animation-delay:.14s;
+}
+@keyframes bfflap{
+  from{transform:scaleX(1) scaleY(1);}
+  to{  transform:scaleX(.14)scaleY(.6);}
+}
+@keyframes bfpath{
+  0%  {transform:translate(-90px, 0deg) rotate(-7deg);opacity:0;}
+  4%  {opacity:1;}
+  96% {opacity:1;}
+  100%{transform:translate(calc(100vw + 90px),-45px) rotate(7deg);opacity:0;}
+}
+
+/* Sparkles */
+.spark{
+  position:fixed;pointer-events:none;z-index:3;
+  animation:sparkle ease-in-out infinite;
+}
+.spark::before,.spark::after{
+  content:'';position:absolute;
+  background:rgba(255,255,255,.88);border-radius:1px;
+}
+.spark::before{width:11px;height:2.5px;top:50%;left:0;transform:translateY(-50%);}
+.spark::after{width:2.5px;height:11px;left:50%;top:0;transform:translateX(-50%);}
+@keyframes sparkle{
+  0%,100%{opacity:0;transform:scale(.3)rotate(0deg);}
+  50%    {opacity:1;transform:scale(1.4)rotate(45deg);}
+}
+
+/* Ground layers */
+.ground-shade{
+  position:fixed;bottom:0;left:0;right:0;height:22%;
+  background:linear-gradient(180deg,transparent 0%,rgba(35,145,8,.25) 100%);
+  z-index:1;pointer-events:none;
+}
+.ground-gloss{
+  position:fixed;bottom:0;left:0;right:0;height:6%;
+  background:linear-gradient(180deg,rgba(255,255,255,.14) 0%,rgba(255,255,255,.04) 100%);
+  z-index:1;pointer-events:none;
+}
+
+/* Floating dust motes */
+.mote{
+  position:fixed;border-radius:50%;
+  background:rgba(255,255,255,.5);
+  pointer-events:none;z-index:2;
+  animation:motedrift linear infinite;
+}
+@keyframes motedrift{
+  0%  {transform:translateY(0)    translateX(0);  opacity:0;}
+  8%  {opacity:.55;}
+  88% {opacity:.35;}
+  100%{transform:translateY(-180px)translateX(25px);opacity:0;}
+}
+
+/* Water/light caustics at grass line */
+.caustic{
+  position:fixed;bottom:18%;left:0;right:0;height:4px;
+  overflow:hidden;z-index:2;pointer-events:none;
+}
+.caustic-line{
+  position:absolute;height:100%;
+  background:linear-gradient(90deg,
+    transparent 0%,
+    rgba(255,255,255,.55) 20%,
+    rgba(200,240,255,.35) 50%,
+    rgba(255,255,255,.55) 80%,
+    transparent 100%
+  );
+  animation:causticmove linear 5s infinite;
+  width:60%;
+}
+.caustic-line:nth-child(2){animation-delay:-2.5s;width:40%;opacity:.7;}
+@keyframes causticmove{
+  from{transform:translateX(-120%);}
+  to{  transform:translateX(200%);}
+}
+
+/* ================================================================
+   SPLASH
+================================================================ */
+#splash{
+  position:relative;z-index:20;
+  min-height:100vh;
+  display:flex;align-items:center;justify-content:center;
+  padding:24px;
+}
+.splash-wrap{
+  width:100%;max-width:430px;
+  animation:splashin .9s cubic-bezier(.22,1,.36,1) both;
+}
+@keyframes splashin{
+  from{opacity:0;transform:translateY(40px)scale(.94);}
+  to{  opacity:1;transform:none;}
+}
+.splash-card{
+  background:rgba(255,255,255,.26);
+  backdrop-filter:blur(55px)saturate(2.1)brightness(1.1);
+  -webkit-backdrop-filter:blur(55px)saturate(2.1)brightness(1.1);
+  border:2.5px solid rgba(255,255,255,.72);
+  border-top:3.5px solid rgba(255,255,255,.97);
+  border-radius:var(--r-lg);
+  padding:52px 42px 44px;
+  box-shadow:
+    0 36px 88px rgba(0,60,200,.26),
+    0 8px 0   rgba(0,60,180,.1),
+    inset 0 3px 0 rgba(255,255,255,.96),
+    inset 0 -1px 0 rgba(255,255,255,.14);
+  text-align:center;
+  position:relative;overflow:hidden;
+}
+.splash-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;bottom:52%;
+  background:linear-gradient(180deg,rgba(255,255,255,.22) 0%,rgba(255,255,255,.02) 100%);
+  border-radius:var(--r-lg) var(--r-lg) 0 0;pointer-events:none;
+}
+.splash-card::after{
+  content:'';position:absolute;inset:0;border-radius:var(--r-lg);
+  background:radial-gradient(ellipse at 50% 0%,rgba(255,255,255,.22) 0%,transparent 60%);
+  pointer-events:none;
+}
+.s-pill{
+  display:inline-flex;align-items:center;gap:7px;
+  font-size:10px;font-weight:800;letter-spacing:3px;text-transform:uppercase;
+  color:rgba(255,255,255,.68);
+  background:rgba(255,255,255,.14);
+  border:1.5px solid rgba(255,255,255,.28);
+  border-top:1.5px solid rgba(255,255,255,.5);
+  border-radius:20px;padding:5px 16px;margin-bottom:22px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.24);
+}
+.s-pill-dot{
+  width:6px;height:6px;border-radius:50%;
+  background:#44ff99;box-shadow:0 0 7px rgba(0,255,100,.7);
+  animation:dotblink 2s ease infinite;
+}
+@keyframes dotblink{0%,100%{opacity:1;}50%{opacity:.3;}}
+.s-logo{
+  font-family:'Varela Round',sans-serif;
+  font-size:54px;font-weight:400;
+  color:white;
+  text-shadow:
+    0 3px 36px rgba(0,100,230,.55),
+    0 1px 0 rgba(255,255,255,.32);
+  line-height:1.08;margin-bottom:7px;letter-spacing:-1.5px;
+}
+.s-tagline{
+  font-size:13px;color:var(--t-d);font-weight:600;
+  letter-spacing:.4px;margin-bottom:38px;
+}
+.s-lbl{
+  display:block;text-align:left;
+  font-size:11px;font-weight:800;letter-spacing:2.2px;text-transform:uppercase;
+  color:rgba(255,255,255,.62);margin-bottom:7px;
+}
+.s-input{
+  width:100%;padding:15px 19px;
+  border-radius:16px;
+  background:rgba(255,255,255,.22);
+  border:2px solid rgba(255,255,255,.46);
+  color:white;font-size:15px;
+  font-family:'Nunito',sans-serif;font-weight:700;
+  outline:none;margin-bottom:22px;
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.3),0 2px 10px rgba(0,50,160,.1);
+  transition:all .22s;
+}
+.s-input::placeholder{color:rgba(255,255,255,.32);}
+.s-input:focus{
+  border-color:rgba(255,255,255,.86);
+  background:rgba(255,255,255,.3);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.38),0 0 0 5px rgba(255,255,255,.1);
+}
+.s-btn{
+  width:100%;padding:16px;border:none;cursor:pointer;
+  font-family:'Nunito',sans-serif;font-size:16px;font-weight:800;
+  letter-spacing:.4px;color:white;border-radius:16px;
+  background:linear-gradient(180deg,
+    rgba(28,192,252,.97) 0%,
+    rgba(0,155,228,.99) 48%,
+    rgba(0,126,205,.99) 52%,
+    rgba(12,160,230,.97) 100%
+  );
+  box-shadow:
+    0 8px 36px rgba(0,120,225,.5),
+    0 2px 0   rgba(0,85,175,.32),
+    inset 0 2.5px 0 rgba(255,255,255,.4),
+    inset 0 -1px 0 rgba(0,80,175,.18);
+  position:relative;overflow:hidden;
+  transition:transform .14s,box-shadow .14s;
+}
+.s-btn::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:53%;
+  background:linear-gradient(180deg,rgba(255,255,255,.32) 0%,rgba(255,255,255,.03) 100%);
+  border-radius:16px 16px 0 0;pointer-events:none;
+}
+.s-btn:hover{
+  transform:translateY(-3px);
+  box-shadow:0 14px 44px rgba(0,120,225,.6),0 2px 0 rgba(0,85,175,.32),inset 0 2.5px 0 rgba(255,255,255,.4);
+}
+.s-btn:active{transform:scale(.98);}
+
+.setup-note{
+  margin-top:16px;text-align:left;
+  padding:13px 16px;
+  background:rgba(255,200,50,.16);
+  border:1.5px solid rgba(255,200,50,.32);
+  border-radius:13px;
+  font-size:12px;color:rgba(255,240,185,.9);font-weight:600;
+  line-height:1.55;
+}
+.setup-note strong{display:block;font-size:13px;color:white;margin-bottom:3px;font-weight:800;}
+code{
+  background:rgba(255,255,255,.15);
+  border-radius:4px;padding:1px 5px;
+  font-family:monospace;font-size:11px;
+}
+
+/* ================================================================
+   APP SHELL
+================================================================ */
+#app{
+  display:none;position:relative;z-index:10;
+  min-height:100vh;
+  animation:appin .5s ease both;
+}
+@keyframes appin{from{opacity:0;}to{opacity:1;}}
+
+/* ================================================================
+   HEADER
+================================================================ */
+header{
+  position:sticky;top:0;z-index:100;
+  height:60px;padding:0 22px;
+  display:flex;align-items:center;justify-content:space-between;
+  overflow:hidden;
+}
+.header-bg{
+  position:absolute;inset:0;
+  background:linear-gradient(180deg,
+    rgba(3,66,162,.97) 0%,
+    rgba(1,52,144,.98) 48%,
+    rgba(0,44,128,.98) 52%,
+    rgba(2,60,154,.97) 100%
+  );
+  backdrop-filter:blur(32px)saturate(2);
+  -webkit-backdrop-filter:blur(32px)saturate(2);
+  border-bottom:1px solid rgba(100,195,255,.22);
+  box-shadow:0 4px 36px rgba(0,36,160,.36),0 1px 0 rgba(100,210,255,.1);
+}
+.header-bg::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:54%;
+  background:linear-gradient(180deg,rgba(255,255,255,.19) 0%,rgba(255,255,255,.01) 100%);
+  pointer-events:none;
+}
+.h-logo{
+  font-family:'Varela Round',sans-serif;
+  font-size:19px;color:white;
+  text-shadow:0 1px 12px rgba(0,120,230,.5);
+  position:relative;z-index:1;
+  letter-spacing:-.3px;
+}
+.h-logo em{color:#7aebff;font-style:normal;}
+.h-right{display:flex;align-items:center;gap:10px;position:relative;z-index:1;}
+.h-badge{
+  font-size:12px;font-weight:800;
+  color:rgba(255,255,255,.9);
+  background:rgba(255,255,255,.12);
+  border:1.5px solid rgba(255,255,255,.26);
+  border-top:1.5px solid rgba(255,255,255,.46);
+  border-radius:20px;padding:5px 14px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.2);
+}
+.h-music-btn{
+  display:flex;align-items:center;gap:8px;
+  background:rgba(255,255,255,.11);
+  border:1.5px solid rgba(255,255,255,.25);
+  border-top:1.5px solid rgba(255,255,255,.46);
+  border-radius:20px;padding:5px 14px 5px 10px;
+  cursor:pointer;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.2);
+  transition:background .15s;
+}
+.h-music-btn:hover{background:rgba(255,255,255,.2);}
+.m-dot{
+  width:8px;height:8px;border-radius:50%;
+  background:#44ff99;
+  box-shadow:0 0 9px rgba(0,255,130,.8);
+  animation:dotblink 1.8s ease infinite;
+}
+.m-dot.off{background:rgba(200,220,255,.28);box-shadow:none;animation:none;}
+.m-lbl{font-size:12px;font-weight:800;color:rgba(255,255,255,.9);}
+
+/* ================================================================
+   CONTAINER
+================================================================ */
+.ctr{max-width:1120px;margin:0 auto;padding:22px 16px 64px;}
+
+/* ================================================================
+   STAGGER-IN helper
+================================================================ */
+.fadein{
+  animation:cardin .65s cubic-bezier(.22,1,.36,1) both;
+}
+@keyframes cardin{
+  from{opacity:0;transform:translateY(22px);}
+  to{  opacity:1;transform:none;}
+}
+
+/* ================================================================
+   MUSIC PLAYER BAR
+================================================================ */
+.music-player{
+  background:rgba(255,255,255,.2);
+  backdrop-filter:blur(38px)saturate(2)brightness(1.06);
+  -webkit-backdrop-filter:blur(38px)saturate(2)brightness(1.06);
+  border:2px solid rgba(255,255,255,.5);
+  border-top:3px solid rgba(255,255,255,.9);
+  border-radius:var(--r);
+  padding:14px 18px;
+  margin-bottom:18px;
+  display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+  box-shadow:0 7px 32px var(--shadow),inset 0 2.5px 0 rgba(255,255,255,.72);
+  position:relative;overflow:hidden;
+  animation-delay:.05s;
+}
+.music-player::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:43%;
+  background:linear-gradient(180deg,rgba(255,255,255,.14) 0%,transparent 100%);
+  border-radius:var(--r) var(--r) 0 0;pointer-events:none;
+}
+.mp-thumb{
+  width:50px;height:50px;border-radius:var(--r-sm);flex-shrink:0;
+  overflow:hidden;position:relative;
+  border:2px solid rgba(255,255,255,.45);
+  box-shadow:0 4px 14px rgba(0,100,210,.3),inset 0 1px 0 rgba(255,255,255,.35);
+}
+.mp-thumb img{width:100%;height:100%;object-fit:cover;display:none;}
+.mp-thumb-fb{
+  width:100%;height:100%;
+  background:linear-gradient(135deg,#0090e0 0%,#00ccff 50%,#80ffdd 100%);
+  display:flex;align-items:center;justify-content:center;
+  font-size:10px;font-weight:900;color:white;letter-spacing:.5px;
+  text-shadow:0 1px 4px rgba(0,0,0,.3);
+}
+.mp-info{flex:1;min-width:0;}
+.mp-title{
+  font-size:14px;font-weight:800;color:white;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.mp-sub{font-size:11px;color:var(--t-d);font-weight:600;margin-top:2px;}
+/* Equalizer bars */
+.mp-eq{display:flex;align-items:flex-end;gap:3px;height:26px;flex-shrink:0;}
+.eq-bar{
+  width:4px;border-radius:3px 3px 0 0;
+  background:linear-gradient(180deg,#00e4ff 0%,#00a8e8 100%);
+  box-shadow:0 0 6px rgba(0,210,255,.55);
+  animation:eqb ease-in-out infinite alternate;
+  min-height:3px;
+}
+.eq-bar:nth-child(1){animation-duration:.46s;animation-delay:0s;   height:8px;}
+.eq-bar:nth-child(2){animation-duration:.60s;animation-delay:.08s; height:18px;}
+.eq-bar:nth-child(3){animation-duration:.50s;animation-delay:.16s; height:24px;}
+.eq-bar:nth-child(4){animation-duration:.42s;animation-delay:.05s; height:14px;}
+.eq-bar:nth-child(5){animation-duration:.55s;animation-delay:.11s; height:20px;}
+.eq-bar:nth-child(6){animation-duration:.65s;animation-delay:.02s; height:10px;}
+@keyframes eqb{from{height:3px;}to{height:24px;}}
+.eq-bar.paused{animation-play-state:paused;height:3px !important;}
+.mp-ctl{
+  background:rgba(255,255,255,.2);
+  border:2px solid rgba(255,255,255,.38);
+  border-top:2px solid rgba(255,255,255,.62);
+  color:white;width:38px;height:38px;border-radius:11px;
+  cursor:pointer;font-size:13px;font-weight:800;
+  font-family:'Nunito',sans-serif;
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.48);
+  transition:background .12s,transform .1s;flex-shrink:0;
+}
+.mp-ctl:hover{background:rgba(255,255,255,.34);transform:scale(1.06);}
+.vol-sl{
+  -webkit-appearance:none;appearance:none;
+  height:5px;width:90px;
+  background:rgba(255,255,255,.24);border-radius:5px;
+  outline:none;cursor:pointer;flex-shrink:0;
+}
+.vol-sl::-webkit-slider-thumb{
+  -webkit-appearance:none;
+  width:17px;height:17px;
+  background:white;border-radius:50%;cursor:pointer;
+  box-shadow:0 2px 9px rgba(0,0,0,.28),0 0 0 3px rgba(255,255,255,.32);
+}
+@media(max-width:520px){.vol-sl,.mp-eq{display:none;}}
+
+/* ================================================================
+   PRESENCE HERO
+================================================================ */
+.presence-hero{
+  background:rgba(255,255,255,.2);
+  backdrop-filter:blur(38px)saturate(2);
+  -webkit-backdrop-filter:blur(38px)saturate(2);
+  border:2px solid rgba(255,255,255,.52);
+  border-top:3px solid rgba(255,255,255,.9);
+  border-radius:var(--r);
+  padding:22px 22px 24px;
+  margin-bottom:18px;
+  box-shadow:0 9px 40px var(--shadow),inset 0 2.5px 0 rgba(255,255,255,.72);
+  position:relative;overflow:hidden;
+  animation-delay:.12s;
+}
+.presence-hero::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:40%;
+  background:linear-gradient(180deg,rgba(255,255,255,.14) 0%,transparent 100%);
+  border-radius:var(--r) var(--r) 0 0;pointer-events:none;
+}
+.presence-hero::after{
+  content:'';position:absolute;top:0;left:-100%;
+  width:60%;height:100%;
+  background:linear-gradient(90deg,
+    transparent 0%,
+    rgba(255,255,255,.07) 50%,
+    transparent 100%
+  );
+  animation:sweepshine 6s ease-in-out infinite;
+  pointer-events:none;
+}
+@keyframes sweepshine{
+  0%,100%{left:-100%;}
+  50%{left:160%;}
+}
+.ph-top{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:18px;position:relative;z-index:1;
+}
+.ph-title{
+  font-size:11px;font-weight:800;letter-spacing:3px;
+  text-transform:uppercase;color:var(--t-d);
+}
+.ph-count{
+  font-size:12px;font-weight:800;
+  color:rgba(100,255,165,.95);
+  background:rgba(0,200,100,.18);
+  border:1.5px solid rgba(0,255,130,.28);
+  border-radius:20px;padding:4px 13px;
+  box-shadow:0 0 12px rgba(0,255,130,.14);
+}
+.av-row{
+  display:flex;flex-wrap:wrap;align-items:flex-start;gap:14px;
+  min-height:74px;position:relative;z-index:1;
+}
+.av-pod{
+  display:flex;flex-direction:column;align-items:center;gap:6px;
+  animation:avpopin .5s cubic-bezier(.34,1.56,.64,1) both;
+}
+@keyframes avpopin{
+  from{opacity:0;transform:scale(.2)translateY(12px);}
+  to{  opacity:1;transform:none;}
+}
+.av-ring-wrap{
+  position:relative;
+  width:60px;height:60px;
+}
+.av-ring{
+  position:absolute;inset:-3px;border-radius:50%;
+  background:conic-gradient(
+    rgba(0,255,130,.9)   0deg,
+    rgba(0,210,255,.9)  90deg,
+    rgba(100,170,255,.9)180deg,
+    rgba(0,255,130,.9)  360deg
+  );
+  animation:ringspin 3.5s linear infinite;
+  z-index:0;
+}
+.av-ring-glow{
+  position:absolute;inset:-3px;border-radius:50%;
+  background:conic-gradient(
+    rgba(0,255,130,.9)   0deg,
+    rgba(0,210,255,.9)  90deg,
+    rgba(100,170,255,.9)180deg,
+    rgba(0,255,130,.9)  360deg
+  );
+  filter:blur(5px);opacity:.7;
+  animation:ringspin 3.5s linear infinite;
+  z-index:0;
+}
+@keyframes ringspin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+.av-circ{
+  position:absolute;inset:3px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Varela Round',sans-serif;
+  font-size:15px;color:white;
+  z-index:1;overflow:hidden;
+  box-shadow:
+    inset 3px 4px 12px rgba(255,255,255,.52),
+    inset -2px -2px 8px rgba(0,0,0,.15);
+}
+.av-circ::after{
+  content:'';position:absolute;
+  top:7px;left:11px;
+  width:13px;height:6px;
+  background:rgba(255,255,255,.5);
+  border-radius:50%;transform:rotate(-32deg);
+}
+.av-name{
+  font-size:11px;font-weight:800;color:white;
+  text-align:center;
+  text-shadow:0 1px 5px rgba(0,50,150,.35);
+  max-width:66px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.av-pod.is-me .av-name{color:rgba(160,255,210,.95);}
+.ph-empty{
+  font-size:13px;color:var(--t-dd);font-weight:700;letter-spacing:.3px;
+  padding:6px 0;
+}
+
+/* ================================================================
+   MAIN GRID
+================================================================ */
+.main-grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:18px;
+}
+@media(max-width:740px){.main-grid{grid-template-columns:1fr;}}
+
+/* ================================================================
+   GLASS CARD BASE
+================================================================ */
+.gc{
+  background:rgba(255,255,255,.19);
+  backdrop-filter:blur(38px)saturate(2);
+  -webkit-backdrop-filter:blur(38px)saturate(2);
+  border:2px solid rgba(255,255,255,.5);
+  border-top:3px solid rgba(255,255,255,.88);
+  border-radius:var(--r);
+  padding:20px 18px;
+  margin-bottom:18px;
+  box-shadow:0 9px 38px var(--shadow),inset 0 2.5px 0 rgba(255,255,255,.68);
+  position:relative;overflow:hidden;
+}
+.gc::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:40%;
+  background:linear-gradient(180deg,rgba(255,255,255,.13) 0%,transparent 100%);
+  border-radius:var(--r) var(--r) 0 0;pointer-events:none;
+}
+.gc::after{
+  content:'';position:absolute;top:0;left:0;bottom:0;width:3px;
+  background:linear-gradient(180deg,rgba(255,255,255,.5) 0%,rgba(255,255,255,.1) 100%);
+  border-radius:var(--r) 0 0 var(--r);pointer-events:none;
+}
+.gc-title{
+  font-size:10px;font-weight:900;letter-spacing:3px;
+  text-transform:uppercase;color:var(--t-d);
+  margin-bottom:15px;position:relative;z-index:1;
+}
+.col-left  .gc:nth-child(1){animation-delay:.2s;}
+.col-right .gc:nth-child(1){animation-delay:.28s;}
+
+/* ================================================================
+   LINKS SECTION
+================================================================ */
+.llist{
+  max-height:400px;overflow-y:auto;
+  margin-bottom:13px;padding-right:3px;
+  position:relative;z-index:1;
+}
+.llist::-webkit-scrollbar{width:3px;}
+.llist::-webkit-scrollbar-thumb{background:rgba(255,255,255,.28);border-radius:3px;}
+
+.lcard{
+  background:rgba(255,255,255,.14);
+  border:1.5px solid rgba(255,255,255,.36);
+  border-top:2px solid rgba(255,255,255,.56);
+  border-radius:15px;overflow:hidden;margin-bottom:11px;
+  position:relative;
+  box-shadow:0 2px 12px rgba(0,60,170,.1),inset 0 1.5px 0 rgba(255,255,255,.36);
+  transition:background .18s,transform .18s,box-shadow .18s;
+}
+.lcard:hover{
+  background:rgba(255,255,255,.24);
+  transform:translateY(-3px);
+  box-shadow:0 10px 28px rgba(0,60,170,.2),inset 0 1.5px 0 rgba(255,255,255,.42);
+}
+.lthumb{
+  width:100%;height:136px;object-fit:cover;display:block;
+  background:rgba(255,255,255,.08);
+}
+.lthumb-ph{
+  width:100%;height:76px;
+  background:linear-gradient(135deg,
+    rgba(0,128,255,.2) 0%,
+    rgba(0,220,255,.08) 100%
+  );
+  display:flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:800;color:var(--t-dd);
+  letter-spacing:2px;text-transform:uppercase;
+}
+.lbody{padding:10px 14px 5px;}
+.lbadge{
+  display:inline-block;font-size:10px;font-weight:800;
+  padding:2px 9px;border-radius:11px;letter-spacing:.6px;margin-bottom:4px;
+}
+.byt{background:rgba(200,0,0,.38);color:rgba(255,185,185,.95);border:1px solid rgba(255,70,70,.24);}
+.btt{background:rgba(0,0,0,.42);  color:rgba(215,215,215,.95);border:1px solid rgba(180,180,180,.24);}
+.blink{background:rgba(0,110,228,.32);color:rgba(175,218,255,.95);border:1px solid rgba(0,175,255,.24);}
+.llabel{font-size:13px;font-weight:800;color:white;margin-bottom:2px;line-height:1.3;}
+.lurl{font-size:11px;color:var(--t-d);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;}
+.lfoot{display:flex;align-items:center;justify-content:space-between;padding:6px 14px 11px;}
+.lposter{font-size:10px;color:var(--t-dd);font-weight:800;}
+.lopen{
+  font-size:11px;font-weight:800;color:rgba(165,232,255,.95);
+  text-decoration:none;padding:5px 13px;
+  background:rgba(0,140,255,.22);
+  border:1px solid rgba(0,185,255,.3);
+  border-radius:9px;
+  transition:background .12s;
+}
+.lopen:hover{background:rgba(0,140,255,.44);}
+.ldel{
+  position:absolute;top:8px;right:8px;
+  background:rgba(0,0,0,.34);border:none;
+  color:rgba(255,255,255,.68);width:26px;height:26px;
+  border-radius:7px;cursor:pointer;font-size:16px;
+  display:flex;align-items:center;justify-content:center;
+  transition:background .1s;
+}
+.ldel:hover{background:rgba(0,0,0,.6);}
+
+/* ================================================================
+   GC BOARD
+================================================================ */
+.nlist{
+  max-height:230px;overflow-y:auto;
+  margin-bottom:13px;padding-right:3px;
+  position:relative;z-index:1;
+}
+.nlist::-webkit-scrollbar{width:3px;}
+.nlist::-webkit-scrollbar-thumb{background:rgba(255,255,255,.28);border-radius:3px;}
+
+.nitem{
+  background:rgba(255,255,255,.14);
+  border:1.5px solid rgba(255,255,255,.34);
+  border-top:2px solid rgba(255,255,255,.52);
+  border-radius:14px;padding:11px 13px;margin-bottom:8px;
+  position:relative;
+  box-shadow:0 2px 9px rgba(0,60,160,.09),inset 0 1.5px 0 rgba(255,255,255,.34);
+  animation:msgin .35s cubic-bezier(.22,1,.36,1) both;
+}
+@keyframes msgin{
+  from{opacity:0;transform:translateY(10px);}
+  to{  opacity:1;transform:none;}
+}
+.n-top{display:flex;align-items:center;gap:9px;margin-bottom:6px;}
+.n-av{
+  width:28px;height:28px;border-radius:50%;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Varela Round',sans-serif;
+  font-size:9px;color:white;
+  box-shadow:inset 2px 2.5px 6px rgba(255,255,255,.44),inset -1px -1px 4px rgba(0,0,0,.16);
+}
+.n-author{font-size:11px;font-weight:800;color:rgba(165,232,255,.95);}
+.n-author.me{color:rgba(165,255,210,.95);}
+.n-time{font-size:10px;color:var(--t-dd);font-weight:700;margin-left:auto;}
+.n-text{font-size:13px;color:white;line-height:1.55;font-weight:600;padding-right:22px;}
+.ndel{
+  position:absolute;top:10px;right:11px;
+  background:none;border:none;cursor:pointer;
+  color:var(--t-ddd);font-size:15px;
+  transition:color .12s;
+}
+.ndel:hover{color:rgba(255,255,255,.72);}
+
+/* ================================================================
+   INPUT ROW
+================================================================ */
+.irow{display:flex;gap:8px;position:relative;z-index:1;}
+.ginput{
+  flex:1;padding:11px 15px;border-radius:13px;
+  background:rgba(255,255,255,.17);
+  border:2px solid rgba(255,255,255,.36);
+  color:white;font-size:13px;
+  font-family:'Nunito',sans-serif;font-weight:600;
+  outline:none;
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.26);
+  transition:all .22s;
+}
+.ginput::placeholder{color:var(--t-ddd);}
+.ginput:focus{
+  border-color:rgba(255,255,255,.72);
+  background:rgba(255,255,255,.26);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.32),0 0 0 4px rgba(255,255,255,.08);
+}
+.gbtn{
+  padding:11px 17px;border:none;border-radius:13px;cursor:pointer;
+  font-family:'Nunito',sans-serif;font-size:13px;font-weight:800;
+  color:white;white-space:nowrap;position:relative;overflow:hidden;
+  background:linear-gradient(180deg,
+    rgba(0,195,248,.97) 0%,
+    rgba(0,150,220,.99) 48%,
+    rgba(0,122,200,.99) 52%,
+    rgba(0,145,215,.97) 100%
+  );
+  box-shadow:0 4px 18px rgba(0,100,215,.4),inset 0 2px 0 rgba(255,255,255,.3);
+  transition:transform .1s,box-shadow .12s;
+}
+.gbtn::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:50%;
+  background:linear-gradient(180deg,rgba(255,255,255,.25) 0%,transparent 100%);
+  border-radius:13px 13px 0 0;pointer-events:none;
+}
+.gbtn:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,100,215,.5);}
+.gbtn:active{transform:scale(.97);}
+
+/* ================================================================
+   MODAL
+================================================================ */
+.mwrap{
+  position:fixed;inset:0;z-index:500;
+  background:rgba(0,22,80,.46);
+  backdrop-filter:blur(14px)saturate(1.6);
+  -webkit-backdrop-filter:blur(14px)saturate(1.6);
+  display:none;align-items:center;justify-content:center;padding:18px;
+}
+.mwrap.open{display:flex;}
+.mbox{
+  width:100%;max-width:396px;
+  background:rgba(255,255,255,.27);
+  backdrop-filter:blur(58px)saturate(2.3);
+  -webkit-backdrop-filter:blur(58px)saturate(2.3);
+  border:2.5px solid rgba(255,255,255,.65);
+  border-top:3.5px solid rgba(255,255,255,.94);
+  border-radius:var(--r-lg);padding:28px 24px 24px;
+  box-shadow:
+    0 36px 88px rgba(0,40,165,.34),
+    inset 0 3px 0 rgba(255,255,255,.78);
+  position:relative;overflow:hidden;
+  animation:modalin .38s cubic-bezier(.34,1.56,.64,1) both;
+}
+@keyframes modalin{
+  from{opacity:0;transform:scale(.85)translateY(24px);}
+  to{  opacity:1;transform:none;}
+}
+.mbox::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:44%;
+  background:linear-gradient(180deg,rgba(255,255,255,.18) 0%,transparent 100%);
+  border-radius:var(--r-lg) var(--r-lg) 0 0;pointer-events:none;
+}
+.mhead{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:20px;position:relative;z-index:1;
+}
+.mtitle{
+  font-family:'Varela Round',sans-serif;
+  font-size:18px;color:white;
+}
+.m-close{
+  background:rgba(255,255,255,.17);
+  border:1.5px solid rgba(255,255,255,.34);
+  color:rgba(255,255,255,.78);
+  width:33px;height:33px;border-radius:11px;cursor:pointer;
+  font-size:17px;display:flex;align-items:center;justify-content:center;
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.38);
+}
+.m-close:hover{background:rgba(255,255,255,.3);}
+.mlbl{
+  display:block;font-size:11px;font-weight:800;
+  color:var(--t-d);letter-spacing:2px;text-transform:uppercase;
+  margin-bottom:6px;position:relative;z-index:1;
+}
+.minput{
+  width:100%;padding:12px 15px;border-radius:12px;
+  background:rgba(255,255,255,.2);
+  border:2px solid rgba(255,255,255,.4);
+  color:white;font-size:14px;
+  font-family:'Nunito',sans-serif;font-weight:600;
+  outline:none;margin-bottom:14px;
+  position:relative;z-index:1;
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.26);
+  transition:all .2s;
+}
+.minput::placeholder{color:var(--t-ddd);}
+.minput:focus{border-color:rgba(255,255,255,.82);background:rgba(255,255,255,.28);}
+.mact{display:flex;gap:8px;margin-top:4px;position:relative;z-index:1;}
+.mcancel{
+  padding:13px 18px;border-radius:12px;
+  border:2px solid rgba(255,255,255,.28);
+  background:rgba(255,255,255,.1);
+  color:var(--t-d);cursor:pointer;
+  font-family:'Nunito',sans-serif;font-size:14px;font-weight:800;
+  transition:background .12s;
+}
+.mcancel:hover{background:rgba(255,255,255,.2);}
+.msubmit{
+  flex:1;padding:13px;border:none;border-radius:12px;cursor:pointer;
+  font-family:'Nunito',sans-serif;font-size:14px;font-weight:800;
+  color:white;position:relative;overflow:hidden;
+  background:linear-gradient(180deg,rgba(0,200,252,.95) 0%,rgba(0,152,222,1) 100%);
+  box-shadow:0 5px 20px rgba(0,100,215,.4),inset 0 2px 0 rgba(255,255,255,.28);
+}
+.msubmit::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:50%;
+  background:linear-gradient(180deg,rgba(255,255,255,.24) 0%,transparent 100%);
+  border-radius:12px 12px 0 0;pointer-events:none;
+}
+
+/* ================================================================
+   TOAST
+================================================================ */
+#toast-wrap{
+  position:fixed;bottom:26px;left:50%;transform:translateX(-50%);
+  z-index:999;pointer-events:none;
+  display:flex;flex-direction:column;align-items:center;gap:8px;
+}
+.tst{
+  background:rgba(255,255,255,.22);
+  backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);
+  border:1.5px solid rgba(255,255,255,.48);
+  border-top:2px solid rgba(255,255,255,.78);
+  border-radius:22px;padding:10px 24px;
+  font-size:13px;font-weight:800;color:white;
+  box-shadow:0 9px 28px rgba(0,55,185,.24),inset 0 2px 0 rgba(255,255,255,.5);
+  animation:tstin .38s cubic-bezier(.34,1.56,.64,1) both,tstout .3s ease 1.6s forwards;
+  white-space:nowrap;
+}
+@keyframes tstin{from{opacity:0;transform:translateY(18px)scale(.88);}to{opacity:1;transform:none;}}
+@keyframes tstout{from{opacity:1;}to{opacity:0;transform:translateY(-6px);}}
+
+.empty-st{
+  text-align:center;padding:28px 0;
+  color:var(--t-dd);font-size:13px;font-weight:700;letter-spacing:.4px;
+}
+
+/* Hidden YT frame */
+#yt-wrap{position:fixed;top:-9999px;left:-9999px;width:1px;height:1px;overflow:hidden;pointer-events:none;}
+
+/* ================================================================
+   MEDIA SECTIONS — FLICK! & CLIPS
+================================================================ */
+.media-row{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:0;}
+@media(max-width:740px){.media-row{grid-template-columns:1fr;}}
+
+.media-gc-head{display:flex;align-items:center;gap:9px;margin-bottom:17px;position:relative;z-index:1;}
+.media-emoji{font-size:20px;line-height:1;filter:drop-shadow(0 2px 6px rgba(0,80,200,.3));}
+.media-section-title{font-family:'Varela Round',sans-serif;font-size:19px;color:white;text-shadow:0 1px 10px rgba(0,80,220,.4);letter-spacing:-.3px;}
+.media-section-title em{font-style:normal;background:linear-gradient(135deg,#ffccee,#cc88ff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.media-count-badge{font-size:10px;font-weight:800;color:var(--t-d);background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);border-radius:10px;padding:2px 9px;margin-left:4px;}
+.media-add-btn{margin-left:auto;padding:7px 14px;border:none;border-radius:11px;cursor:pointer;font-family:'Nunito',sans-serif;font-size:12px;font-weight:800;color:white;background:linear-gradient(180deg,rgba(0,195,248,.92) 0%,rgba(0,140,215,.97) 100%);box-shadow:0 3px 14px rgba(0,100,215,.35),inset 0 1.5px 0 rgba(255,255,255,.28);transition:transform .1s,box-shadow .12s;position:relative;overflow:hidden;display:flex;align-items:center;gap:6px;}
+.media-add-btn::before{content:'';position:absolute;top:0;left:0;right:0;height:50%;background:linear-gradient(180deg,rgba(255,255,255,.22) 0%,transparent 100%);border-radius:11px 11px 0 0;pointer-events:none;}
+.media-add-btn:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(0,100,215,.5);}
+.media-add-btn svg{width:13px;height:13px;stroke:white;stroke-width:2.5;fill:none;flex-shrink:0;}
+
+/* FLICK! grid */
+.flick-scroll{max-height:440px;overflow-y:auto;padding-right:3px;position:relative;z-index:1;}
+.flick-scroll::-webkit-scrollbar{width:3px;}
+.flick-scroll::-webkit-scrollbar-thumb{background:rgba(255,255,255,.28);border-radius:3px;}
+.flick-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:11px;}
+
+.photo-card{position:relative;background:white;border-radius:4px;padding:7px 7px 26px;box-shadow:0 8px 28px rgba(0,30,120,.3),0 2px 6px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.9);cursor:pointer;transition:transform .22s cubic-bezier(.34,1.56,.64,1),box-shadow .22s;animation:photopopin .4s cubic-bezier(.34,1.56,.64,1) both;transform-origin:center bottom;will-change:transform;}
+.photo-card:hover{transform:scale(1.06) rotate(0deg) !important;box-shadow:0 18px 52px rgba(0,30,120,.38),0 4px 12px rgba(0,0,0,.18);z-index:10;}
+@keyframes photopopin{from{opacity:0;transform:scale(.7)translateY(20px);}to{opacity:1;transform:none;}}
+.photo-img{width:100%;aspect-ratio:1/1;object-fit:cover;display:block;border-radius:2px;background:#eee;}
+.photo-caption{font-size:8px;font-weight:800;color:rgba(40,55,100,.7);text-align:center;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:'Varela Round',sans-serif;letter-spacing:.3px;}
+.photo-foot{position:absolute;bottom:0;left:0;right:0;padding:3px 7px 5px;display:flex;align-items:center;justify-content:space-between;}
+.photo-by{font-size:8px;font-weight:800;color:rgba(60,80,120,.7);font-family:'Varela Round',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:65%;}
+.photo-time{font-size:8px;color:rgba(60,80,120,.45);font-weight:700;}
+.photo-del{position:absolute;top:4px;right:4px;background:rgba(0,0,0,.52);border:none;color:white;width:20px;height:20px;border-radius:5px;cursor:pointer;font-size:12px;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .15s;z-index:2;}
+.photo-card:hover .photo-del{opacity:1;}
+
+.flick-drop{border:2px dashed rgba(255,255,255,.26);border-radius:14px;padding:16px;text-align:center;cursor:pointer;color:var(--t-dd);font-size:12px;font-weight:700;transition:border-color .15s,background .15s;display:flex;align-items:center;justify-content:center;gap:8px;position:relative;z-index:1;margin-top:11px;}
+.flick-drop svg{width:16px;height:16px;stroke:currentColor;stroke-width:1.8;fill:none;opacity:.6;}
+.flick-drop:hover,.flick-drop.drag-over{border-color:rgba(255,255,255,.55);background:rgba(255,255,255,.08);color:white;}
+
+/* CLIPS grid */
+.clips-scroll{max-height:440px;overflow-y:auto;padding-right:3px;position:relative;z-index:1;}
+.clips-scroll::-webkit-scrollbar{width:3px;}
+.clips-scroll::-webkit-scrollbar-thumb{background:rgba(255,255,255,.28);border-radius:3px;}
+.clips-grid{display:grid;grid-template-columns:1fr;gap:10px;}
+
+.clip-card{background:rgba(0,0,0,.36);border:1.5px solid rgba(255,255,255,.16);border-top:2px solid rgba(255,255,255,.28);border-radius:14px;overflow:hidden;position:relative;cursor:pointer;box-shadow:0 4px 18px rgba(0,0,0,.28),inset 0 1.5px 0 rgba(255,255,255,.1);transition:transform .2s,box-shadow .2s;animation:photopopin .4s cubic-bezier(.34,1.56,.64,1) both;display:flex;align-items:center;}
+.clip-card:hover{transform:translateY(-3px);box-shadow:0 12px 36px rgba(0,0,0,.42);}
+.clip-thumb-wrap{position:relative;width:108px;height:68px;flex-shrink:0;background:#111;overflow:hidden;}
+.clip-thumb{width:100%;height:100%;object-fit:cover;display:block;}
+.clip-thumb-ph{width:100%;height:100%;background:linear-gradient(135deg,#0a0a1a 0%,#0f2a4a 100%);display:flex;align-items:center;justify-content:center;}
+.clip-play{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.3);transition:background .15s;}
+.clip-card:hover .clip-play{background:rgba(0,0,0,.14);}
+.clip-play svg{width:28px;height:28px;fill:white;filter:drop-shadow(0 2px 8px rgba(0,0,0,.5));transition:transform .15s;}
+.clip-card:hover .clip-play svg{transform:scale(1.14);}
+.clip-dur{font-size:9px;font-weight:800;color:white;background:rgba(0,0,0,.55);border-radius:4px;padding:1px 5px;position:absolute;bottom:4px;left:4px;}
+.clip-body{flex:1;padding:9px 12px;min-width:0;}
+.clip-name{font-size:13px;font-weight:800;color:white;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.clip-meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
+.clip-by{font-size:10px;color:rgba(165,210,255,.8);font-weight:800;}
+.clip-time{font-size:10px;color:rgba(255,255,255,.32);font-weight:700;}
+.clip-del{background:rgba(0,0,0,.5);border:none;color:rgba(255,255,255,.65);width:26px;height:26px;border-radius:8px;cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:center;margin-right:9px;flex-shrink:0;transition:background .1s;opacity:0;}
+.clip-card:hover .clip-del{opacity:1;}
+.clip-del:hover{background:rgba(220,40,40,.5);}
+
+.clips-drop{border:2px dashed rgba(255,255,255,.22);border-radius:14px;padding:14px;text-align:center;cursor:pointer;color:var(--t-dd);font-size:12px;font-weight:700;transition:border-color .15s,background .15s;display:flex;align-items:center;justify-content:center;gap:8px;position:relative;z-index:1;margin-top:11px;}
+.clips-drop svg{width:16px;height:16px;stroke:currentColor;stroke-width:2;fill:none;opacity:.7;}
+.clips-drop:hover,.clips-drop.drag-over{border-color:rgba(255,255,255,.5);background:rgba(255,255,255,.07);color:white;}
+
+/* Lightbox */
+.lb-wrap{position:fixed;inset:0;z-index:600;background:rgba(0,5,20,.9);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);display:none;align-items:center;justify-content:center;padding:20px;}
+.lb-wrap.open{display:flex;}
+.lb-img{max-width:90vw;max-height:88vh;border-radius:12px;box-shadow:0 32px 88px rgba(0,0,0,.7),0 0 0 2px rgba(255,255,255,.15);object-fit:contain;animation:lbin .28s ease;}
+@keyframes lbin{from{opacity:0;transform:scale(.88);}to{opacity:1;transform:none;}}
+.lb-close,.vp-close{position:fixed;top:18px;right:18px;background:rgba(255,255,255,.14);border:1.5px solid rgba(255,255,255,.3);color:white;width:42px;height:42px;border-radius:50%;cursor:pointer;font-size:20px;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(10px);transition:background .12s;z-index:2;}
+.lb-close:hover,.vp-close:hover{background:rgba(255,255,255,.26);}
+.lb-info{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.6);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.14);border-radius:22px;padding:9px 22px;font-size:12px;font-weight:700;color:rgba(255,255,255,.8);white-space:nowrap;max-width:90vw;overflow:hidden;text-overflow:ellipsis;}
+
+/* Video player modal */
+.vp-wrap{position:fixed;inset:0;z-index:600;background:rgba(0,5,20,.92);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);display:none;align-items:center;justify-content:center;padding:20px;}
+.vp-wrap.open{display:flex;}
+.vp-box{width:100%;max-width:740px;animation:lbin .28s ease;}
+.vp-video{width:100%;max-height:72vh;border-radius:14px;box-shadow:0 32px 88px rgba(0,0,0,.7);background:#000;display:block;}
+.vp-meta{text-align:center;margin-top:12px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);}
+
+/* Caption preview */
+.cap-preview{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;margin-bottom:14px;position:relative;z-index:1;max-height:180px;}
+.cap-preview-vid{width:100%;max-height:150px;border-radius:10px;margin-bottom:14px;position:relative;z-index:1;background:#000;display:block;}
+
+</style>
+</head>
+<body>
+
+<!-- BACKGROUND SCENE -->
+<div class="scene"></div>
+
+<!-- SUN -->
+<div class="sun-wrap">
+  <div class="sun-core"></div>
+  <div class="sun-halo"></div>
+</div>
+
+<!-- GOD RAYS -->
+<div class="rays-wrap" id="raysWrap"></div>
+
+<!-- CLOUDS -->
+<div class="cloud-layer" id="cloudLayer"></div>
+
+<!-- BUBBLES -->
+<div class="bubble-layer" id="bubbleLayer"></div>
+
+<!-- GROUND -->
+<div class="ground-shade"></div>
+<div class="ground-gloss"></div>
+<div class="caustic"><div class="caustic-line"></div><div class="caustic-line"></div></div>
+
+<!-- TOAST -->
+<div id="toast-wrap"></div>
+
+<!-- HIDDEN YT PLAYER CONTAINER -->
+<div id="yt-wrap"><div id="yt-player"></div></div>
+
+<!-- HIDDEN FILE INPUTS -->
+<input type="file" id="photoInput" accept="image/*" multiple style="display:none" onchange="handlePhotoFiles(this)">
+<input type="file" id="clipInput"  accept="video/*" style="display:none" onchange="handleClipFile(this)">
+
+<!-- ================================================================
+     SPLASH
+================================================================ -->
+<div id="splash">
+  <div class="splash-wrap">
+    <div class="splash-card">
+      <div class="s-pill">
+        <div class="s-pill-dot"></div>
+        VR Squad Central
+      </div>
+      <div class="s-logo">Triple Five<br>GC</div>
+      <div class="s-tagline">Drop in. Share links. Vibe with the squad.</div>
+      <div>
+        <label class="s-lbl">Your name</label>
+        <input class="s-input" id="nameIn" placeholder="What do we call you..." maxlength="18"
+               onkeydown="if(event.key==='Enter')enter()">
+      </div>
+      <button class="s-btn" onclick="enter()">Enter the GC</button>
+      <div class="setup-note" id="setupNote" style="display:none">
+        <strong>Want real-time presence across devices?</strong>
+        Open this file in a text editor, find <code>const DB_URL</code> at the top of the script and paste your free Firebase Realtime Database URL. Without it the app works on one device only.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================================================================
+     APP
+================================================================ -->
+<div id="app">
+  <header>
+    <div class="header-bg"></div>
+    <div class="h-logo">Triple <em>5</em> GC</div>
+    <div class="h-right">
+      <div class="h-badge" id="hTag"></div>
+      <div class="h-music-btn" onclick="toggleMusic()">
+        <div class="m-dot off" id="mdot"></div>
+        <span class="m-lbl" id="mlbl">Music</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="ctr">
+
+    <!-- MUSIC PLAYER -->
+    <div class="music-player fadein">
+      <div class="mp-thumb">
+        <img id="mpImg" alt="">
+        <div class="mp-thumb-fb" id="mpFb">GC<br>MIX</div>
+      </div>
+      <div class="mp-info">
+        <div class="mp-title" id="mpTitle">Loading music...</div>
+        <div class="mp-sub"  id="mpSub">Starting up</div>
+      </div>
+      <div class="mp-eq">
+        <div class="eq-bar paused"></div>
+        <div class="eq-bar paused"></div>
+        <div class="eq-bar paused"></div>
+        <div class="eq-bar paused"></div>
+        <div class="eq-bar paused"></div>
+        <div class="eq-bar paused"></div>
+      </div>
+      <button class="mp-ctl" id="playBtn" onclick="toggleMusic()">▶</button>
+      <input class="vol-sl" type="range" min="0" max="100" value="68" id="volR" oninput="setVol(this.value)">
+    </div>
+
+    <!-- PRESENCE -->
+    <div class="presence-hero fadein">
+      <div class="ph-top">
+        <div class="ph-title">Online right now</div>
+        <div class="ph-count" id="phCount">0 online</div>
+      </div>
+      <div class="av-row" id="avRow">
+        <div class="ph-empty">No one online yet...</div>
+      </div>
+    </div>
+
+    <!-- MAIN GRID -->
+    <div class="main-grid">
+
+      <!-- LINKS -->
+      <div class="col-left">
+        <div class="gc fadein">
+          <div class="gc-title">Links — YouTube, TikTok, anything</div>
+          <div class="llist" id="lList"></div>
+          <div class="irow">
+            <input class="ginput" id="lIn" placeholder="Paste a link to share..."
+                   onkeydown="if(event.key==='Enter')openLinkM()">
+            <button class="gbtn" onclick="openLinkM()">Share</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- GC BOARD -->
+      <div class="col-right">
+        <div class="gc fadein">
+          <div class="gc-title">GC Board</div>
+          <div class="nlist" id="nList"></div>
+          <div class="irow">
+            <input class="ginput" id="nIn" placeholder="Say something to the squad..."
+                   onkeydown="if(event.key==='Enter')postNote()">
+            <button class="gbtn" onclick="postNote()">Post</button>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /main-grid -->
+
+    <!-- ============================================================
+         MEMORIES — FLICK! & CLIPS
+    ============================================================ -->
+    <div class="media-row">
+
+      <!-- FLICK! PHOTOS -->
+      <div class="gc fadein" style="animation-delay:.32s">
+        <div class="media-gc-head">
+          <span class="media-emoji">📸</span>
+          <span class="media-section-title"><em>Flick!</em></span>
+          <span class="media-count-badge" id="flickCount">0</span>
+          <button class="media-add-btn" onclick="document.getElementById('photoInput').click()">
+            <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Add Photo
+          </button>
+        </div>
+        <div class="flick-scroll">
+          <div class="flick-grid" id="flickGrid">
+            <div class="empty-st" style="grid-column:1/-1">No memories yet — drop your first flick! 📷</div>
+          </div>
+        </div>
+        <div class="flick-drop" id="flickDrop" onclick="document.getElementById('photoInput').click()">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2.5"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+          Tap or drag &amp; drop photos here
+        </div>
+      </div>
+
+      <!-- CLIPS VIDEOS -->
+      <div class="gc fadein" style="animation-delay:.40s">
+        <div class="media-gc-head">
+          <span class="media-emoji">🎬</span>
+          <span class="media-section-title">Clips</span>
+          <span class="media-count-badge" id="clipsCount">0</span>
+          <button class="media-add-btn" onclick="document.getElementById('clipInput').click()">
+            <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Add Clip
+          </button>
+        </div>
+        <div class="clips-scroll">
+          <div class="clips-grid" id="clipsGrid">
+            <div class="empty-st">No clips yet — upload the first one 🎥</div>
+          </div>
+        </div>
+        <div class="clips-drop" id="clipsDrop" onclick="document.getElementById('clipInput').click()">
+          <svg viewBox="0 0 24 24"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+          Tap or drag &amp; drop a video clip here
+        </div>
+      </div>
+
+    </div><!-- /media-row -->
+
+  </div><!-- /ctr -->
+</div><!-- /app -->
+
+<!-- PHOTO CAPTION MODAL -->
+<div class="mwrap" id="captionM">
+  <div class="mbox">
+    <div class="mhead"><div class="mtitle">📸 Add to Flick!</div><button class="m-close" onclick="closeM('captionM')">✕</button></div>
+    <img id="capPreviewImg" class="cap-preview" alt="">
+    <label class="mlbl">Caption (optional)</label>
+    <input class="minput" id="capInput" placeholder="Add a caption..." maxlength="80">
+    <div class="mact">
+      <button class="mcancel" onclick="savePhotoWithCaption()">Save as-is</button>
+      <button class="msubmit" onclick="savePhotoWithCaption()">Save Memory ✨</button>
+    </div>
+  </div>
+</div>
+
+<!-- CLIP CAPTION MODAL -->
+<div class="mwrap" id="clipCaptionM">
+  <div class="mbox">
+    <div class="mhead"><div class="mtitle">🎬 Add to Clips</div><button class="m-close" onclick="closeM('clipCaptionM')">✕</button></div>
+    <video id="clipPreviewVid" class="cap-preview-vid" muted playsinline controls></video>
+    <label class="mlbl">Name this clip (optional)</label>
+    <input class="minput" id="clipCapInput" placeholder="Name this clip..." maxlength="60">
+    <div class="mact">
+      <button class="mcancel" onclick="closeM('clipCaptionM')">Cancel</button>
+      <button class="msubmit" onclick="saveClipWithCaption()">Save Clip 🎬</button>
+    </div>
+  </div>
+</div>
+
+<!-- LIGHTBOX (photo viewer) -->
+<div class="lb-wrap" id="lbWrap" onclick="closeLightbox(event)">
+  <button class="lb-close" onclick="closeLightbox()">✕</button>
+  <img id="lbImg" class="lb-img" alt="">
+  <div class="lb-info" id="lbInfo"></div>
+</div>
+
+<!-- VIDEO PLAYER MODAL -->
+<div class="vp-wrap" id="vpWrap" onclick="closeVP(event)">
+  <div class="vp-box">
+    <button class="vp-close" onclick="closeVP()">✕</button>
+    <video id="vpVideo" class="vp-video" controls playsinline></video>
+    <div class="vp-meta" id="vpMeta"></div>
+  </div>
+</div>
+
+<!-- LINK MODAL -->
+<div class="mwrap" id="linkM">
+  <div class="mbox">
+    <div class="mhead">
+      <div class="mtitle">Share a link</div>
+      <button class="m-close" onclick="closeM('linkM')">✕</button>
+    </div>
+    <label class="mlbl">URL</label>
+    <input class="minput" id="lUrl" placeholder="https://..." type="url">
+    <label class="mlbl">Label (optional)</label>
+    <input class="minput" id="lLbl" placeholder="What is this?" maxlength="60">
+    <div class="mact">
+      <button class="mcancel" onclick="closeM('linkM')">Cancel</button>
+      <button class="msubmit" onclick="submitLink()">Share it</button>
+    </div>
+  </div>
+</div>
+
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+<!-- YouTube IFrame API -->
+<script src="https://www.youtube.com/iframe_api"></script>
+
+<script>
+/* ================================================================
+   CONFIG  ← paste your Firebase Realtime Database URL here
+================================================================ */
+const DB_URL = '';
+const ROOM   = 'triple5gc';
+const YT_VID = 'JJis0sld2cM';
+
+/* ================================================================
+   SCENE BUILDER
+================================================================ */
+(function(){
+  const rw = document.getElementById('raysWrap');
+  for(let i=0;i<14;i++){
+    const r=document.createElement('div');r.className='ray';
+    const angle=-40+(i*6.5);
+    const h=280+Math.random()*180;
+    r.style.cssText=`height:${h}px;left:${48+i*3}px;transform:rotate(${angle}deg);animation-duration:${3+Math.random()*4}s;animation-delay:${Math.random()*-5}s;opacity:${.15+Math.random()*.2};`;
+    rw.appendChild(r);
+  }
+
+  const cl=document.getElementById('cloudLayer');
+  const cdata=[
+    {bw:240,bh:62,top:'7%', pw1:[{w:110,h:90,t:-46,l:30},{w:90,h:70,t:-38,l:120}],dur:64,del:0},
+    {bw:175,bh:46,top:'18%',pw1:[{w:80,h:70,t:-36,l:22},{w:65,h:55,t:-28,l:100}],dur:90,del:26},
+    {bw:310,bh:74,top:'4%', pw1:[{w:130,h:100,t:-50,l:40},{w:100,h:80,t:-42,l:160}],dur:74,del:42},
+    {bw:148,bh:38,top:'25%',pw1:[{w:70,h:58,t:-30,l:18},{w:55,h:46,t:-22,l:90}],dur:100,del:16},
+    {bw:210,bh:54,top:'11%',pw1:[{w:95,h:78,t:-38,l:28},{w:78,h:62,t:-32,l:130}],dur:80,del:60},
+    {bw:270,bh:66,top:'8%', pw1:[{w:120,h:92,t:-46,l:36},{w:92,h:74,t:-38,l:150}],dur:86,del:34},
+  ];
+  cdata.forEach(c=>{
+    const wrap=document.createElement('div');wrap.className='cld';
+    wrap.style.cssText=`top:${c.top};left:-700px;animation-duration:${c.dur}s;animation-delay:-${c.del}s;`;
+    const body=document.createElement('div');body.className='cld-body';
+    body.style.cssText=`width:${c.bw}px;height:${c.bh}px;`;
+    c.pw1.forEach(p=>{
+      const puff=document.createElement('div');puff.className='cld-puff';
+      puff.style.cssText=`width:${p.w}px;height:${p.h}px;top:${p.t}px;left:${p.l}px;`;
+      body.appendChild(puff);
+    });
+    wrap.appendChild(body);cl.appendChild(wrap);
+  });
+
+  const bl=document.getElementById('bubbleLayer');
+  const bdata=[
+    {s:95,top:'13%',left:'2%',dur:9.2,del:0},
+    {s:48,top:'54%',left:'6%',dur:11,del:2.5},
+    {s:138,top:'24%',left:'87%',dur:13.5,del:1},
+    {s:66,top:'63%',left:'74%',dur:10,del:4},
+    {s:36,top:'9%',left:'49%',dur:7.8,del:3},
+    {s:78,top:'57%',left:'41%',dur:12.2,del:6},
+    {s:44,top:'35%',left:'17%',dur:9.5,del:1.5},
+    {s:58,top:'41%',left:'61%',dur:11,del:5.2},
+    {s:30,top:'19%',left:'31%',dur:8.2,del:2.1},
+    {s:52,top:'70%',left:'22%',dur:10.5,del:3.8},
+  ];
+  bdata.forEach(b=>{
+    const el=document.createElement('div');el.className='bbl';
+    el.style.cssText=`width:${b.s}px;height:${b.s}px;top:${b.top};left:${b.left};animation-duration:${b.dur}s;animation-delay:-${b.del}s;`;
+    const shell=document.createElement('div');shell.className='bbl-shell';
+    const sh1=document.createElement('div');sh1.className='bbl-sh1';
+    sh1.style.cssText=`width:${b.s*.25}px;height:${b.s*.14}px;top:${b.s*.14}px;left:${b.s*.19}px;`;
+    const sh2=document.createElement('div');sh2.className='bbl-sh2';
+    sh2.style.cssText=`width:${b.s*.13}px;height:${b.s*.08}px;top:${b.s*.28}px;left:${b.s*.54}px;`;
+    el.appendChild(shell);el.appendChild(sh1);el.appendChild(sh2);bl.appendChild(el);
+  });
+
+  [{top:'46%',dur:17,del:0},{top:'55%',dur:24,del:-9},{top:'39%',dur:20,del:-15}].forEach(b=>{
+    const w=document.createElement('div');w.className='bfly';
+    w.style.cssText=`top:${b.top};animation-duration:${b.dur}s;animation-delay:${b.del}s;`;
+    w.innerHTML='<div class="bfwing L"></div><div class="bfwing R"></div>';
+    document.body.appendChild(w);
+  });
+
+  [{top:'67%',left:'11%',dur:2.9,del:0},{top:'71%',left:'26%',dur:3.3,del:1.1},
+   {top:'65%',left:'52%',dur:2.7,del:.8},{top:'74%',left:'68%',dur:3.6,del:1.9},
+   {top:'69%',left:'83%',dur:3.1,del:.4},{top:'72%',left:'40%',dur:2.8,del:2.3},
+   {top:'66%',left:'93%',dur:3.4,del:.6}].forEach(s=>{
+    const el=document.createElement('div');el.className='spark';
+    el.style.cssText=`top:${s.top};left:${s.left};animation-duration:${s.dur}s;animation-delay:-${s.del}s;`;
+    document.body.appendChild(el);
+  });
+
+  for(let i=0;i<22;i++){
+    const el=document.createElement('div');el.className='mote';
+    const sz=1+Math.random()*2.8;
+    el.style.cssText=`width:${sz}px;height:${sz}px;bottom:${Math.random()*35}%;left:${Math.random()*100}%;animation-duration:${9+Math.random()*16}s;animation-delay:-${Math.random()*22}s;`;
+    document.body.appendChild(el);
+  }
+})();
+
+/* ================================================================
+   COLORS + HELPERS
+================================================================ */
+const PALETTE=[
+  ['rgba(255,255,255,.82)','#0098ee','#0060bb'],
+  ['rgba(255,255,255,.82)','#00d888','#008855'],
+  ['rgba(255,255,255,.82)','#c858ff','#8822cc'],
+  ['rgba(255,255,255,.82)','#ff6844','#cc2200'],
+  ['rgba(255,255,255,.82)','#ffaa22','#dd6600'],
+  ['rgba(255,255,255,.82)','#00dde0','#008888'],
+  ['rgba(255,255,255,.82)','#ff44aa','#bb1177'],
+  ['rgba(255,255,255,.82)','#44c8ff','#0077cc'],
+];
+function colorFor(name){
+  let h=0;for(let c of name)h=(h*31+c.charCodeAt(0))&0xffff;
+  return PALETTE[h%PALETTE.length];
+}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
+function ld(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch{return d;}}
+function sv(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch{}}
+function timeAgo(ts){
+  const d=Date.now()-ts;
+  if(d<60000)return'just now';
+  if(d<3600000)return Math.floor(d/60000)+'m ago';
+  if(d<86400000)return Math.floor(d/3600000)+'h ago';
+  return Math.floor(d/86400000)+'d ago';
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+/* ================================================================
+   APP STATE
+================================================================ */
+let myName='', myUid='';
+let db=null, dbOk=false;
+let links=[], notes=[], presence={};
+let heartbeat=null;
+let musicOn=false, ytPlayer=null, ytApiReady=false, ytPlayerReady=false;
+let pendingPlay=false; // whether we want to play as soon as player is ready
+
+/* ================================================================
+   FIREBASE INIT
+================================================================ */
+function initDB(){
+  if(!DB_URL){
+    links=ld('t5_links',[]);
+    notes=ld('t5_notes',[]);
+    document.getElementById('setupNote').style.display='block';
+    return;
+  }
+  try{
+    const app=firebase.initializeApp({databaseURL:DB_URL});
+    db=firebase.database(app);dbOk=true;
+    db.ref(`${ROOM}/links`).on('value',snap=>{links=[];snap.forEach(ch=>links.unshift({id:ch.key,...ch.val()}));renderLinks();});
+    db.ref(`${ROOM}/notes`).on('value',snap=>{notes=[];snap.forEach(ch=>notes.unshift({id:ch.key,...ch.val()}));renderNotes();});
+    db.ref(`${ROOM}/presence`).on('value',snap=>{presence={};snap.forEach(ch=>{presence[ch.key]=ch.val();});renderPresence();});
+  }catch(err){
+    console.warn('Firebase error:',err);
+    links=ld('t5_links',[]);notes=ld('t5_notes',[]);
+  }
+}
+
+function goOnline(){
+  if(!dbOk||!myUid)return;
+  const ref=db.ref(`${ROOM}/presence/${myUid}`);
+  ref.set({name:myName,ts:Date.now()});
+  ref.onDisconnect().remove();
+  heartbeat=setInterval(()=>ref.update({ts:Date.now()}),28000);
+}
+
+window.addEventListener('beforeunload',()=>{
+  if(dbOk&&myUid)db.ref(`${ROOM}/presence/${myUid}`).remove();
+  clearInterval(heartbeat);
+});
+
+/* ================================================================
+   YOUTUBE — PRE-LOAD MUTED, UNMUTE ON USER GESTURE
+   
+   Strategy that bypasses all browser autoplay restrictions:
+   1. Create player immediately (muted=1) — browsers allow muted autoplay
+   2. When user clicks "Enter the GC", call unMute() + setVolume() + playVideo()
+      This works because it's inside a direct user gesture event
+   3. Toggle button unmutes/mutes after that
+================================================================ */
+window.onYouTubeIframeAPIReady = function(){
+  ytApiReady = true;
+  createPlayer();
+};
+
+function createPlayer(){
+  ytPlayer = new YT.Player('yt-player', {
+    width: '1',
+    height: '1',
+    videoId: YT_VID,
+    playerVars: {
+      autoplay: 1,        // auto-start muted (browsers allow this)
+      mute: 1,            // KEY: start muted so it loads & buffers
+      loop: 1,
+      playlist: YT_VID,
+      controls: 0,
+      disablekb: 1,
+      iv_load_policy: 3,
+      modestbranding: 1,
+      rel: 0,
+      playsinline: 1,     // critical for iOS
+    },
+    events: {
+      onReady: function(e){
+        ytPlayerReady = true;
+        e.target.setVolume(parseInt(document.getElementById('volR').value, 10) || 68);
+        e.target.playVideo(); // starts muted — loads & buffers in background
+        // If enter was already clicked before player was ready, play now
+        if(pendingPlay){
+          doUnmute();
+        }
+      },
+      onStateChange: function(e){
+        if(e.data === YT.PlayerState.PLAYING && musicOn){
+          updateMusicUI(true);
+        } else if(e.data === YT.PlayerState.PAUSED){
+          updateMusicUI(false);
+        } else if(e.data === YT.PlayerState.ENDED){
+          // loop fallback
+          try{ e.target.seekTo(0); e.target.playVideo(); }catch(_){}
+        }
+      },
+      onError: function(e){
+        document.getElementById('mpTitle').textContent = 'Music unavailable';
+        document.getElementById('mpSub').textContent = 'YouTube blocked playback';
+      }
+    }
+  });
+}
+
+// Called once — inside user gesture — to unmute and start audible playback
+function doUnmute(){
+  if(!ytPlayer || !ytPlayerReady) return;
+  try{
+    ytPlayer.unMute();
+    ytPlayer.setVolume(parseInt(document.getElementById('volR').value, 10) || 68);
+    ytPlayer.playVideo();
+    musicOn = true;
+    updateMusicUI(true);
+  }catch(err){
+    console.warn('YT unmute error:', err);
+  }
+}
+
+/* ================================================================
+   ENTER SPLASH
+================================================================ */
+function enter(){
+  const raw = document.getElementById('nameIn').value.trim();
+  myName = (raw || 'Guest').slice(0, 18);
+  myUid  = uid();
+
+  // MUSIC: unmute here — we are inside a direct user gesture
+  // This is the key fix: browser honours play+unmute when triggered by click
+  if(ytPlayerReady){
+    doUnmute();
+  } else {
+    // Player not ready yet — flag it so onReady will unmute
+    pendingPlay = true;
+    musicOn = true; // optimistic — UI will reflect once player fires
+  }
+
+  const splash = document.getElementById('splash');
+  splash.style.transition = 'opacity .5s ease';
+  splash.style.opacity = '0';
+  setTimeout(()=>{
+    splash.style.display = 'none';
+    const appEl = document.getElementById('app');
+    appEl.style.display = 'block';
+    document.getElementById('hTag').textContent = myName;
+    if(!dbOk){ renderLinks(); renderNotes(); }
+    goOnline();
+    updateMusicUI(musicOn);
+    // Load Flick! and Clips from IndexedDB
+    openIDB().then(()=>{ loadFlicks(); loadClips(); }).catch(e=>console.warn('IDB:',e));
+  }, 500);
+}
+
+/* ================================================================
+   TOGGLE MUSIC (after initial entry)
+================================================================ */
+function toggleMusic(){
+  if(!ytPlayer || !ytPlayerReady){
+    // Player still loading — just flip the intent flag
+    pendingPlay = !musicOn;
+    musicOn = !musicOn;
+    updateMusicUI(musicOn);
+    return;
+  }
+  try{
+    if(musicOn){
+      ytPlayer.pauseVideo();
+      musicOn = false;
+      updateMusicUI(false);
+    } else {
+      ytPlayer.unMute();
+      ytPlayer.setVolume(parseInt(document.getElementById('volR').value, 10) || 68);
+      ytPlayer.playVideo();
+      musicOn = true;
+      updateMusicUI(true);
+    }
+  }catch(err){
+    console.warn('toggleMusic error:', err);
+  }
+}
+
+/* ================================================================
+   UPDATE MUSIC UI
+================================================================ */
+function updateMusicUI(playing){
+  const dot  = document.getElementById('mdot');
+  const lbl  = document.getElementById('mlbl');
+  const btn  = document.getElementById('playBtn');
+  const bars = document.querySelectorAll('.eq-bar');
+  const sub  = document.getElementById('mpSub');
+
+  if(playing){
+    dot.classList.remove('off');
+    lbl.textContent = 'Music on';
+    btn.textContent = '⏸';
+    sub.textContent = 'Now playing';
+    bars.forEach(b => b.classList.remove('paused'));
+
+    // Set thumbnail + title once
+    if(document.getElementById('mpImg').style.display !== 'block'){
+      try{
+        const data = ytPlayer && ytPlayer.getVideoData ? ytPlayer.getVideoData() : null;
+        if(data && data.title){
+          document.getElementById('mpTitle').textContent = data.title;
+        } else {
+          document.getElementById('mpTitle').textContent = 'Triple Five GC Mix';
+        }
+        const img = document.getElementById('mpImg');
+        img.src = `https://img.youtube.com/vi/${YT_VID}/mqdefault.jpg`;
+        img.onload = ()=>{ img.style.display='block'; document.getElementById('mpFb').style.display='none'; };
+      }catch(_){}
+    }
+  } else {
+    dot.classList.add('off');
+    lbl.textContent = 'Music off';
+    btn.textContent = '▶';
+    sub.textContent = 'Paused — click ▶ to play';
+    bars.forEach(b => b.classList.add('paused'));
+  }
+}
+
+function setVol(v){
+  try{
+    if(ytPlayer && ytPlayer.setVolume) ytPlayer.setVolume(parseInt(v, 10));
+    // Also unmute if user drags volume while muted
+    if(ytPlayer && ytPlayer.isMuted && ytPlayer.isMuted()) ytPlayer.unMute();
+  }catch(_){}
+}
+
+/* ================================================================
+   PRESENCE RENDER
+================================================================ */
+function renderPresence(){
+  const row   = document.getElementById('avRow');
+  const cntEl = document.getElementById('phCount');
+  const now   = Date.now();
+  const alive = Object.entries(presence).filter(([,v])=>now-v.ts<90000);
+  cntEl.textContent = `${alive.length} online`;
+  if(!alive.length){row.innerHTML='<div class="ph-empty">No one online yet...</div>';return;}
+  row.innerHTML = alive.map(([id,p],i)=>{
+    const c   = colorFor(p.name);
+    const ini = p.name.split(' ').map(w=>w[0]||'').join('').slice(0,2).toUpperCase()||'?';
+    const isMe= id===myUid;
+    return`<div class="av-pod${isMe?' is-me':''}" style="animation-delay:${i*.07}s">
+      <div class="av-ring-wrap">
+        <div class="av-ring"></div>
+        <div class="av-ring-glow"></div>
+        <div class="av-circ" style="background:radial-gradient(circle at 34% 27%,${c[0]} 0%,${c[1]} 42%,${c[2]} 100%)">${esc(ini)}</div>
+      </div>
+      <div class="av-name">${isMe?'You':esc(p.name)}</div>
+    </div>`;
+  }).join('');
+}
+
+/* ================================================================
+   LINKS
+================================================================ */
+function getDomain(url){try{return new URL(url).hostname.replace(/^www\./,'');}catch{return url.slice(0,22);}}
+function getYtId(url){const m=url.match(/(?:v=|youtu\.be\/|embed\/)([\w-]{11})/);return m?m[1]:null;}
+function linkKind(url){
+  if(/youtu\.?be/.test(url))return'yt';
+  if(/tiktok\.com/i.test(url))return'tt';
+  return'link';
+}
+
+function renderLinks(){
+  const el=document.getElementById('lList');
+  if(!links.length){el.innerHTML='<div class="empty-st">No links shared yet</div>';return;}
+  el.innerHTML=links.map(l=>{
+    const kind=linkKind(l.url);
+    let img='';
+    if(kind==='yt'){const id=getYtId(l.url);if(id)img=`<img class="lthumb" src="https://img.youtube.com/vi/${id}/mqdefault.jpg" alt="" loading="lazy">`;}
+    if(!img)img=`<div class="lthumb-ph">${esc(getDomain(l.url))}</div>`;
+    const badge=kind==='yt'?'<span class="lbadge byt">YouTube</span>':kind==='tt'?'<span class="lbadge btt">TikTok</span>':`<span class="lbadge blink">${esc(getDomain(l.url))}</span>`;
+    return`<div class="lcard">
+      ${img}
+      <div class="lbody">
+        ${badge}
+        <div class="llabel">${esc(l.label||getDomain(l.url))}</div>
+        <div class="lurl">${esc(l.url)}</div>
+      </div>
+      <div class="lfoot">
+        <span class="lposter">by ${esc(l.by)}</span>
+        <a class="lopen" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">Open</a>
+      </div>
+      <button class="ldel" onclick="delLink('${esc(l.id)}')">&times;</button>
+    </div>`;
+  }).join('');
+}
+
+function delLink(id){
+  if(dbOk){db.ref(`${ROOM}/links/${id}`).remove();}
+  else{links=links.filter(l=>l.id!==id);sv('t5_links',links);renderLinks();}
+  toast('Link removed');
+}
+
+function openLinkM(){
+  const v=document.getElementById('lIn').value.trim();
+  if(v){document.getElementById('lUrl').value=v;document.getElementById('lIn').value='';}
+  document.getElementById('linkM').classList.add('open');
+}
+
+function submitLink(){
+  let url=document.getElementById('lUrl').value.trim();
+  if(!url){document.getElementById('lUrl').focus();return;}
+  if(!/^https?:\/\//i.test(url))url='https://'+url;
+  const label=document.getElementById('lLbl').value.trim();
+  const entry={url,label,by:myName||'Guest',ts:Date.now()};
+  if(dbOk){db.ref(`${ROOM}/links`).push(entry);}
+  else{links=[{id:uid(),...entry},...links];sv('t5_links',links);renderLinks();}
+  closeM('linkM');
+  document.getElementById('lUrl').value='';
+  document.getElementById('lLbl').value='';
+  toast('Link shared with the squad');
+}
+
+/* ================================================================
+   GC BOARD / NOTES
+================================================================ */
+function renderNotes(){
+  const el=document.getElementById('nList');
+  if(!notes.length){el.innerHTML='<div class="empty-st">Nothing posted yet</div>';return;}
+  el.innerHTML=notes.map(n=>{
+    const c=colorFor(n.author);
+    const ini=n.author.split(' ').map(w=>w[0]||'').join('').slice(0,2).toUpperCase()||'?';
+    const isMe=n.author===myName;
+    return`<div class="nitem">
+      <div class="n-top">
+        <div class="n-av" style="background:radial-gradient(circle at 34% 27%,${c[0]} 0%,${c[1]} 42%,${c[2]} 100%)">${esc(ini)}</div>
+        <div class="n-author${isMe?' me':''}">${isMe?'You':esc(n.author)}</div>
+        <div class="n-time">${timeAgo(n.ts)}</div>
+      </div>
+      <div class="n-text">${esc(n.text)}</div>
+      <button class="ndel" onclick="delNote('${esc(n.id)}')">&times;</button>
+    </div>`;
+  }).join('');
+}
+
+function delNote(id){
+  if(dbOk){db.ref(`${ROOM}/notes/${id}`).remove();}
+  else{notes=notes.filter(n=>n.id!==id);sv('t5_notes',notes);renderNotes();}
+}
+
+function postNote(){
+  const inp=document.getElementById('nIn');
+  const text=inp.value.trim();
+  if(!text)return;
+  const entry={author:myName||'Guest',text,ts:Date.now()};
+  if(dbOk){db.ref(`${ROOM}/notes`).push(entry);}
+  else{notes=[{id:uid(),...entry},...notes];sv('t5_notes',notes);renderNotes();}
+  inp.value='';
+  toast('Posted');
+}
+
+/* ================================================================
+   MODALS
+================================================================ */
+function closeM(id){document.getElementById(id).classList.remove('open');}
+document.querySelectorAll('.mwrap').forEach(w=>{
+  w.addEventListener('click',e=>{if(e.target===w)w.classList.remove('open');});
+});
+
+/* ================================================================
+   TOAST
+================================================================ */
+function toast(msg,dur=2000){
+  const wrap=document.getElementById('toast-wrap');
+  const el=document.createElement('div');
+  el.className='tst';el.textContent=msg;
+  wrap.appendChild(el);
+  setTimeout(()=>el.remove(),dur+400);
+}
+
+/* ================================================================
+   IndexedDB FOR MEDIA (photos + clips stored locally — persist across sessions)
+================================================================ */
+let idb = null;
+function openIDB(){
+  return new Promise((res,rej)=>{
+    const req = indexedDB.open('t5gc_media', 1);
+    req.onupgradeneeded = e => {
+      const d = e.target.result;
+      if(!d.objectStoreNames.contains('flicks')) d.createObjectStore('flicks',{keyPath:'id'});
+      if(!d.objectStoreNames.contains('clips'))  d.createObjectStore('clips', {keyPath:'id'});
+    };
+    req.onsuccess = e => { idb = e.target.result; res(idb); };
+    req.onerror   = () => rej(req.error);
+  });
+}
+function idbGetAll(store){return new Promise((res,rej)=>{const tx=idb.transaction(store,'readonly');const r=tx.objectStore(store).getAll();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+function idbPut(store,item){return new Promise((res,rej)=>{const tx=idb.transaction(store,'readwrite');const r=tx.objectStore(store).put(item);r.onsuccess=()=>res();r.onerror=()=>rej(r.error);});}
+function idbDel(store,id){return new Promise((res,rej)=>{const tx=idb.transaction(store,'readwrite');const r=tx.objectStore(store).delete(id);r.onsuccess=()=>res();r.onerror=()=>rej(r.error);});}
+
+/* ================================================================
+   IMAGE COMPRESSION  — compresses before storing (keeps quality high, size low)
+================================================================ */
+function compressImage(file, maxW=1400, quality=0.84){
+  return new Promise(res=>{
+    const reader = new FileReader();
+    reader.onload = e => {
+      const img = new Image();
+      img.onload = () => {
+        let w=img.width, h=img.height;
+        if(w>maxW){ h=Math.round(h*maxW/w); w=maxW; }
+        const c=document.createElement('canvas');c.width=w;c.height=h;
+        c.getContext('2d').drawImage(img,0,0,w,h);
+        res(c.toDataURL('image/jpeg',quality));
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+/* ================================================================
+   VIDEO THUMBNAIL EXTRACTION
+================================================================ */
+function getVideoThumb(file){
+  return new Promise(res=>{
+    const video=document.createElement('video');
+    video.preload='metadata'; video.muted=true; video.playsInline=true;
+    const url=URL.createObjectURL(file);
+    video.src=url;
+    let done=false;
+    const finish=(thumb,dur)=>{ if(done)return; done=true; URL.revokeObjectURL(url); res({thumb,duration:dur}); };
+    video.onloadedmetadata=()=>{ video.currentTime=Math.min(1.5,(video.duration||0)*0.12); };
+    video.onseeked=()=>{
+      try{
+        const c=document.createElement('canvas');
+        c.width=Math.min(video.videoWidth||320,640);
+        c.height=Math.round((c.width/(video.videoWidth||320))*(video.videoHeight||180));
+        c.getContext('2d').drawImage(video,0,0,c.width,c.height);
+        finish(c.toDataURL('image/jpeg',.75),video.duration||0);
+      }catch(e){finish(null,video.duration||0);}
+    };
+    video.onerror=()=>finish(null,0);
+    setTimeout(()=>finish(null,0),6000);
+  });
+}
+
+function fmtDur(s){const m=Math.floor(s/60),sec=Math.floor(s%60);return`${m}:${sec.toString().padStart(2,'0')}`;}
+
+/* ================================================================
+   FLICK! — PHOTO MEMORIES
+================================================================ */
+let pendingPhotoFiles=[], pendingPhotoIdx=0;
+
+function handlePhotoFiles(input){
+  const files=[...input.files].filter(f=>f.type.startsWith('image/'));
+  input.value='';
+  if(!files.length)return;
+  pendingPhotoFiles=files; pendingPhotoIdx=0;
+  showNextPhotoCaptionModal();
+}
+
+function showNextPhotoCaptionModal(){
+  if(pendingPhotoIdx>=pendingPhotoFiles.length)return;
+  const file=pendingPhotoFiles[pendingPhotoIdx];
+  const reader=new FileReader();
+  reader.onload=e=>{
+    document.getElementById('capPreviewImg').src=e.target.result;
+    document.getElementById('capInput').value='';
+    document.getElementById('captionM').classList.add('open');
+  };
+  reader.readAsDataURL(file);
+}
+
+async function savePhotoWithCaption(){
+  const caption=document.getElementById('capInput').value.trim();
+  closeM('captionM');
+  const file=pendingPhotoFiles[pendingPhotoIdx];
+  if(!file)return;
+  toast('Saving photo...');
+  try{
+    const dataUrl=await compressImage(file);
+    await idbPut('flicks',{
+      id:uid(), dataUrl, caption,
+      by:myName||'Guest', ts:Date.now(),
+      rot:Math.round((Math.random()*6-3)*10)/10
+    });
+    toast('📸 Added to Flick!');
+  }catch(e){toast('Error saving photo');}
+  pendingPhotoIdx++;
+  loadFlicks();
+  if(pendingPhotoIdx<pendingPhotoFiles.length) setTimeout(showNextPhotoCaptionModal,300);
+}
+
+async function loadFlicks(){
+  const grid=document.getElementById('flickGrid');
+  let items=[];
+  try{ items=await idbGetAll('flicks'); }catch(e){ return; }
+  items.sort((a,b)=>b.ts-a.ts);
+  document.getElementById('flickCount').textContent=items.length;
+  if(!items.length){grid.innerHTML='<div class="empty-st" style="grid-column:1/-1">No memories yet — drop your first flick! 📷</div>';return;}
+  grid.innerHTML=items.map((p,i)=>`
+    <div class="photo-card" style="transform:rotate(${p.rot||0}deg);animation-delay:${Math.min(i*.06,.5)}s" onclick="openLightbox('${p.id}')">
+      <img class="photo-img" src="${p.dataUrl}" alt="" loading="lazy">
+      ${p.caption?`<div class="photo-caption">${esc(p.caption)}</div>`:''}
+      <div class="photo-foot">
+        <span class="photo-by">${esc(p.by)}</span>
+        <span class="photo-time">${timeAgo(p.ts)}</span>
+      </div>
+      <button class="photo-del" onclick="event.stopPropagation();delFlick('${p.id}')">&times;</button>
+    </div>
+  `).join('');
+}
+
+async function delFlick(id){
+  await idbDel('flicks',id); loadFlicks(); toast('Photo removed');
+}
+
+/* Lightbox */
+async function openLightbox(id){
+  let items=[];
+  try{ items=await idbGetAll('flicks'); }catch(e){ return; }
+  const p=items.find(f=>f.id===id);
+  if(!p)return;
+  document.getElementById('lbImg').src=p.dataUrl;
+  document.getElementById('lbInfo').textContent=`${p.by} · ${timeAgo(p.ts)}${p.caption?' · "'+p.caption+'"':''}`;
+  document.getElementById('lbWrap').classList.add('open');
+}
+function closeLightbox(e){
+  if(!e||e.target===document.getElementById('lbWrap'))
+    document.getElementById('lbWrap').classList.remove('open');
+}
+
+/* Drag & drop — photos */
+(function(){
+  const drop=document.getElementById('flickDrop');
+  if(!drop)return;
+  drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('drag-over');});
+  drop.addEventListener('dragleave',()=>drop.classList.remove('drag-over'));
+  drop.addEventListener('drop',e=>{
+    e.preventDefault();drop.classList.remove('drag-over');
+    const files=[...e.dataTransfer.files].filter(f=>f.type.startsWith('image/'));
+    if(!files.length)return;
+    pendingPhotoFiles=files;pendingPhotoIdx=0;showNextPhotoCaptionModal();
+  });
+})();
+
+/* ================================================================
+   CLIPS — VIDEO MEMORIES
+================================================================ */
+let pendingClipBlob=null, pendingClipThumb=null, pendingClipDur=0;
+
+async function handleClipFile(input){
+  const file=input.files[0];
+  input.value='';
+  if(!file||!file.type.startsWith('video/'))return;
+  toast('Loading clip preview...');
+  const {thumb,duration}=await getVideoThumb(file);
+  pendingClipThumb=thumb; pendingClipDur=duration; pendingClipBlob=file;
+  const vidEl=document.getElementById('clipPreviewVid');
+  vidEl.src=URL.createObjectURL(file);
+  document.getElementById('clipCapInput').value=file.name.replace(/\.[^.]+$/,'').slice(0,60);
+  document.getElementById('clipCaptionM').classList.add('open');
+}
+
+async function saveClipWithCaption(){
+  const label=document.getElementById('clipCapInput').value.trim();
+  closeM('clipCaptionM');
+  const vidEl=document.getElementById('clipPreviewVid');
+  const prevUrl=vidEl.src; vidEl.src=''; if(prevUrl)URL.revokeObjectURL(prevUrl);
+  if(!pendingClipBlob)return;
+  toast('Saving clip...');
+  try{
+    const buf=await pendingClipBlob.arrayBuffer();
+    await idbPut('clips',{
+      id:uid(), buf, mimeType:pendingClipBlob.type||'video/mp4',
+      thumb:pendingClipThumb, duration:pendingClipDur,
+      label:label||'Clip', by:myName||'Guest', ts:Date.now()
+    });
+    toast('🎬 Clip saved!');
+  }catch(e){ console.error(e); toast('Error — clip may be too large'); }
+  pendingClipBlob=null;
+  loadClips();
+}
+
+async function loadClips(){
+  const grid=document.getElementById('clipsGrid');
+  let items=[];
+  try{ items=await idbGetAll('clips'); }catch(e){ return; }
+  items.sort((a,b)=>b.ts-a.ts);
+  document.getElementById('clipsCount').textContent=items.length;
+  if(!items.length){grid.innerHTML='<div class="empty-st">No clips yet — upload the first one 🎥</div>';return;}
+  grid.innerHTML=items.map((c,i)=>`
+    <div class="clip-card" style="animation-delay:${Math.min(i*.07,.5)}s" onclick="playClip('${c.id}')">
+      <div class="clip-thumb-wrap">
+        ${c.thumb
+          ?`<img class="clip-thumb" src="${c.thumb}" alt="" loading="lazy">`
+          :`<div class="clip-thumb-ph"><svg width="26" height="26" viewBox="0 0 24 24" fill="white" opacity=".35"><polygon points="5 3 19 12 5 21 5 3"/></svg></div>`}
+        <div class="clip-play">
+          <svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        </div>
+        ${c.duration?`<div class="clip-dur">${fmtDur(c.duration)}</div>`:''}
+      </div>
+      <div class="clip-body">
+        <div class="clip-name">${esc(c.label||'Clip')}</div>
+        <div class="clip-meta">
+          <span class="clip-by">by ${esc(c.by)}</span>
+          <span class="clip-time">${timeAgo(c.ts)}</span>
+        </div>
+      </div>
+      <button class="clip-del" onclick="event.stopPropagation();delClip('${c.id}')">&times;</button>
+    </div>
+  `).join('');
+}
+
+async function playClip(id){
+  let items=[];
+  try{ items=await idbGetAll('clips'); }catch(e){ return; }
+  const c=items.find(x=>x.id===id);
+  if(!c)return;
+  const blob=new Blob([c.buf],{type:c.mimeType||'video/mp4'});
+  const url=URL.createObjectURL(blob);
+  const vid=document.getElementById('vpVideo');
+  vid.src=url;
+  document.getElementById('vpMeta').textContent=`${c.label||'Clip'} · by ${c.by} · ${timeAgo(c.ts)}`;
+  document.getElementById('vpWrap').classList.add('open');
+  vid.play().catch(_=>{});
+}
+
+function closeVP(e){
+  if(!e||e.target===document.getElementById('vpWrap')||e.target.classList.contains('vp-close')){
+    const vid=document.getElementById('vpVideo');
+    vid.pause(); URL.revokeObjectURL(vid.src); vid.src='';
+    document.getElementById('vpWrap').classList.remove('open');
+  }
+}
+
+async function delClip(id){
+  await idbDel('clips',id); loadClips(); toast('Clip removed');
+}
+
+/* Drag & drop — clips */
+(function(){
+  const drop=document.getElementById('clipsDrop');
+  if(!drop)return;
+  drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('drag-over');});
+  drop.addEventListener('dragleave',()=>drop.classList.remove('drag-over'));
+  drop.addEventListener('drop',async e=>{
+    e.preventDefault();drop.classList.remove('drag-over');
+    const file=[...e.dataTransfer.files].find(f=>f.type.startsWith('video/'));
+    if(!file)return;
+    toast('Loading clip preview...');
+    const {thumb,duration}=await getVideoThumb(file);
+    pendingClipThumb=thumb;pendingClipDur=duration;pendingClipBlob=file;
+    const vidEl=document.getElementById('clipPreviewVid');
+    vidEl.src=URL.createObjectURL(file);
+    document.getElementById('clipCapInput').value=file.name.replace(/\.[^.]+$/,'').slice(0,60);
+    document.getElementById('clipCaptionM').classList.add('open');
+  });
+})();
+
+/* ================================================================
+   INIT
+================================================================ */
+initDB();
+setInterval(()=>{if(Object.keys(presence).length)renderPresence();},15000);
+
+</script>
+</body>
+</html>
